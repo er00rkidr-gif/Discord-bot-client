@@ -1,16 +1,22 @@
-name: Release BotDeck
+name: Build & Release BotDeck (Web + Android APK)
 
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Live HTTPS URL where BotDeck is published (e.g. https://your-botdeck-url.run.app)'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-web:
+    name: Build Web & Server Bundle
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -31,27 +37,133 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Package release archive
+      - name: Package web release archive
         run: |
           mkdir -p release
-          zip -r "release/botdeck-${{ github.ref_name }}.zip" \
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          zip -r "release/botdeck-${VERSION}.zip" \
             dist \
             public \
             src \
             server.ts \
+            capacitor.config.json \
             index.html \
             metadata.json \
             package.json \
-            package-lock.json \
             tsconfig.json \
             vite.config.ts \
             .env.example \
             README.md \
             -x "node_modules/*" ".git/*"
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Upload web zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: botdeck-web
+          path: release/*.zip
+
+  build-android-apk:
+    name: Build Android APK
+    needs: build-web
+    runs-on: ubuntu-latest
+    env:
+      BOTDECK_APP_URL: ${{ github.event.inputs.app_url || vars.BOTDECK_APP_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify live BotDeck URL is configured
+        run: |
+          if [ -z "$BOTDECK_APP_URL" ]; then
+            echo "::error::Set BOTDECK_APP_URL in Settings -> Secrets and variables -> Actions -> Variables (or enter it when running this workflow manually). BotDeck requires a live HTTPS server URL because Discord WebSockets, ffmpeg voice encoding, and web search run on the server."
+            exit 1
+          fi
+          case "$BOTDECK_APP_URL" in
+            https://*) echo "Using live BotDeck URL: $BOTDECK_APP_URL" ;;
+            *) echo "::error::BOTDECK_APP_URL must start with https://" && exit 1 ;;
+          esac
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install web dependencies & build dist
+        run: |
+          npm install
+          npm run build
+
+      - name: Install Capacitor & scaffold Android project
+        run: |
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            cfg.server = {
+              url: process.env.BOTDECK_APP_URL.replace(/\/+$/, ""),
+              cleartext: false
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
+          npx cap add android
+
+      - name: Apply BotDeck app icons
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-${dir}"
+            cp public/pwa-192x192.png "android/app/src/main/res/mipmap-${dir}/ic_launcher.png"
+            cp public/pwa-192x192.png "android/app/src/main/res/mipmap-${dir}/ic_launcher_round.png"
+            cp public/pwa-maskable-512x512.png "android/app/src/main/res/mipmap-${dir}/ic_launcher_foreground.png"
+          done
+
+      - name: Build Android APK (Debug / Sideloadable)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK release file
+        run: |
+          mkdir -p release
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release/BotDeck-${VERSION}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: botdeck-android-apk
+          path: release/*.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-web, build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download web zip
+        uses: actions/download-artifact@v4
+        with:
+          name: botdeck-web
+          path: release
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: botdeck-android-apk
+          path: release
+
+      - name: Publish Release with APK & ZIP
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: release/botdeck-${{ github.ref_name }}.zip
+          files: |
+            release/*.apk
+            release/*.zip

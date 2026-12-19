@@ -1,0 +1,17 @@
+{
+  "appId": "app.botdeck.client",
+  "appName": "BotDeck",
+  "webDir": "dist",
+  "backgroundColor": "#141519",
+  "android": {
+    "backgroundColor": "#141519",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#141519",
+      "launchShowDuration": 1200,
+      "showSpinner": false
+    }
+  }
+}
