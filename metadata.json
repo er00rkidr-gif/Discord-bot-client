@@ -1,0 +1,6 @@
+{
+  "name": "BotDeck",
+  "description": "Browser-based Discord bot client for testing bots, updating bot profile and status, chatting in servers and DMs, uploading attachments, mentioning users, and replying in real time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
