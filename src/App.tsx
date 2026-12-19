@@ -45,6 +45,8 @@ import { MessageComposer, type MessageComposerHandle } from './components/Messag
 import { MessageRow } from './components/MessageRow';
 import { VoiceMessageModal } from './components/VoiceMessageModal';
 import { BotComputerModal } from './components/BotComputerModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   formatDateDivider,
   getActivityPrefix,
@@ -1652,6 +1654,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <PWAInstallButton compact />
+
             {gatewayStatus !== 'connected' && (
               <span className="text-xs text-[#F0B232] mr-1 whitespace-nowrap">
                 {gatewayStatus === 'reconnecting'
@@ -2109,6 +2113,7 @@ export default function App() {
           ))}
         </div>
       )}
+      <OfflineIndicator />
     </div>
   );
 }

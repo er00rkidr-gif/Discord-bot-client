@@ -1,0 +1,57 @@
+name: Release BotDeck
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Type-check
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Package release archive
+        run: |
+          mkdir -p release
+          zip -r "release/botdeck-${{ github.ref_name }}.zip" \
+            dist \
+            public \
+            src \
+            server.ts \
+            index.html \
+            metadata.json \
+            package.json \
+            package-lock.json \
+            tsconfig.json \
+            vite.config.ts \
+            .env.example \
+            README.md \
+            -x "node_modules/*" ".git/*"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release/botdeck-${{ github.ref_name }}.zip

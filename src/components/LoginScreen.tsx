@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ExternalLink, Lock, Loader2, ArrowRight, Bot } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
+import { OfflineIndicator } from './OfflineIndicator';
 
 interface LoginScreenProps {
   hasEnvBotToken: boolean;
@@ -29,15 +31,19 @@ export function LoginScreen({ hasEnvBotToken, isConnecting, error, onConnect }: 
           <span className="font-display text-lg font-bold tracking-tight">BotDeck</span>
         </div>
 
-        <a
-          href="https://discord.com/developers/applications"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-[#B5BAC1] hover:text-white transition-colors whitespace-nowrap shrink-0"
-        >
-          Discord Developer Portal
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+        <div className="flex items-center gap-3 shrink-0">
+          <PWAInstallButton />
+          <a
+            href="https://discord.com/developers/applications"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm text-[#B5BAC1] hover:text-white transition-colors whitespace-nowrap shrink-0"
+          >
+            <span className="hidden sm:inline">Discord Developer Portal</span>
+            <span className="sm:hidden">Dev Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </header>
 
       {/* Main 2-column centered workspace */}
@@ -191,6 +197,7 @@ export function LoginScreen({ hasEnvBotToken, isConnecting, error, onConnect }: 
           </div>
         </section>
       </main>
+      <OfflineIndicator />
     </div>
   );
 }
